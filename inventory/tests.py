@@ -164,3 +164,15 @@ class GeminiIntegrationTests(TestCase):
         ):
             with self.assertRaises(GeminiServiceError):
                 GeminiService.suggest_product("Teclado mecánico")
+
+    def test_non_object_json_is_rejected(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            self.url,
+            data=json.dumps(["Teclado mecánico"]),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())

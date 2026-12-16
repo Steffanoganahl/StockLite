@@ -1,45 +1,33 @@
+
+import json
+
 from django.db import models
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.http import JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.http import require_POST
 
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import Product
-from .serializers import (
-    ProductSerializer,
-    StockUpdateSerializer,
-)
+from .serializers import ProductSerializer, StockUpdateSerializer
 from .permissions import ProductPermission
-from django.contrib.auth.decorators import login_required, permission_required
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-
 from .forms import ProductForm, StockUpdateForm
-
-import json
-from django.http import JsonResponse
-from django.views.decorators.http import require_POST
 from .services.gemini_service import GeminiService, GeminiServiceError
 
-class ProductViewSet(viewsets.ModelViewSet):
 
+class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all().order_by("id")
     serializer_class = ProductSerializer
     permission_classes = [ProductPermission]
 
-    @action(
-        detail=True,
-        methods=["patch"],
-        url_path="stock"
-    )
+    @action(detail=True, methods=["patch"], url_path="stock")
     def update_stock(self, request, pk=None):
-
         product = self.get_object()
-
-        serializer = StockUpdateSerializer(
-            data=request.data
-        )
-
+        serializer = StockUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         product.quantity = serializer.validated_data["quantity"]
@@ -47,21 +35,18 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         return Response(
             ProductSerializer(product).data,
-            status=status.HTTP_200_OK
+            status=status.HTTP_200_OK,
         )
 
-    
+
 @login_required
 def dashboard(request):
-
     products = Product.objects.all().order_by("name")
-
     total_products = products.count()
 
     low_stock_products = products.filter(
         quantity__lte=models.F("minimum_stock")
     )
-
     low_stock_count = low_stock_products.count()
 
     context = {
@@ -77,7 +62,6 @@ def dashboard(request):
 @login_required
 @permission_required("inventory.add_product", raise_exception=True)
 def product_create(request):
-
     if request.method == "POST":
         form = ProductForm(request.POST)
 
@@ -85,21 +69,19 @@ def product_create(request):
             form.save()
             messages.success(request, "Producto creado correctamente.")
             return redirect("dashboard")
-
     else:
         form = ProductForm()
 
     return render(
         request,
         "inventory/product_form.html",
-        {"form": form, "title": "Nuevo producto"}
+        {"form": form, "title": "Nuevo producto"},
     )
 
 
 @login_required
 @permission_required("inventory.change_product", raise_exception=True)
 def product_edit(request, pk):
-
     product = get_object_or_404(Product, pk=pk)
 
     if request.method == "POST":
@@ -109,21 +91,19 @@ def product_edit(request, pk):
             form.save()
             messages.success(request, "Producto actualizado correctamente.")
             return redirect("dashboard")
-
     else:
         form = ProductForm(instance=product)
 
     return render(
         request,
         "inventory/product_form.html",
-        {"form": form, "title": "Editar producto"}
+        {"form": form, "title": "Editar producto"},
     )
 
 
 @login_required
 @permission_required("inventory.delete_product", raise_exception=True)
 def product_delete(request, pk):
-
     product = get_object_or_404(Product, pk=pk)
 
     if request.method == "POST":
@@ -134,14 +114,13 @@ def product_delete(request, pk):
     return render(
         request,
         "inventory/product_confirm_delete.html",
-        {"product": product}
+        {"product": product},
     )
 
 
 @login_required
 @permission_required("inventory.update_stock", raise_exception=True)
 def stock_update(request, pk):
-
     product = get_object_or_404(Product, pk=pk)
 
     if request.method == "POST":
@@ -151,14 +130,13 @@ def stock_update(request, pk):
             form.save()
             messages.success(request, "Stock actualizado correctamente.")
             return redirect("dashboard")
-
     else:
         form = StockUpdateForm(instance=product)
 
     return render(
         request,
         "inventory/stock_form.html",
-        {"form": form, "product": product}
+        {"form": form, "product": product},
     )
 
 
@@ -171,6 +149,12 @@ def product_ai_suggest(request):
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse(
             {"error": "La solicitud contiene datos JSON inválidos."},
+            status=400,
+        )
+
+    if not isinstance(data, dict):
+        return JsonResponse(
+            {"error": "El contenido JSON debe ser un objeto."},
             status=400,
         )
 
