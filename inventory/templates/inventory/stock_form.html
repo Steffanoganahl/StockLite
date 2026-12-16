@@ -1,0 +1,62 @@
+
+{% extends "base.html" %}
+
+{% block title %}Actualizar stock | StockLite{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+
+        <div class="card">
+            <div class="card-body p-4">
+
+                <h3 class="fw-bold mb-3">
+                    Actualizar existencias
+                </h3>
+
+                <p class="text-muted">
+                    Producto: {{ product.name }}
+                </p>
+
+                <p>
+                    Stock actual:
+                    <strong>{{ product.quantity }}</strong>
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Nueva cantidad
+                            </label>
+
+                            {{ field }}
+
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ field.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <button type="submit" class="btn btn-primary">
+                        Actualizar stock
+                    </button>
+
+                    <a href="{% url 'dashboard' %}"
+                       class="btn btn-outline-light">
+                        Cancelar
+                    </a>
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

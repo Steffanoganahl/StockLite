@@ -1,0 +1,126 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | StockLite{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+
+        <div class="card">
+            <div class="card-body p-4">
+
+                <h3 class="fw-bold mb-4">{{ title }}</h3>
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                {{ field.label }}
+                            </label>
+
+                            {{ field }}
+
+                            {% if field.name == "name" and not form.instance.pk %}
+                                <div class="mt-2">
+                                    <button
+                                        type="button"
+                                        id="ai-suggest-btn"
+                                        class="btn btn-outline-info btn-sm">
+                                        Sugerir con IA
+                                    </button>
+                                </div>
+
+                                <div id="ai-message"
+                                     class="small mt-2"
+                                     role="status"
+                                     aria-live="polite">
+                                </div>
+                            {% endif %}
+
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ field.errors }}
+                                </div>
+                            {% endif %}
+
+                        </div>
+                    {% endfor %}
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            Guardar producto
+                        </button>
+
+                        <a href="{% url 'dashboard' %}"
+                           class="btn btn-outline-light">
+                            Cancelar
+                        </a>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% if not form.instance.pk %}
+<script>
+document.getElementById("ai-suggest-btn").addEventListener("click", async function () {
+    const button = this;
+    const name = document.getElementById("id_name").value.trim();
+    const message = document.getElementById("ai-message");
+
+    if (!name) {
+        message.textContent = "Ingresa el nombre del producto primero.";
+        message.className = "small mt-2 text-warning";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Consultando Gemini...";
+    message.textContent = "";
+
+    try {
+        const response = await fetch("{% url 'product_ai_suggest' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": document.querySelector(
+                    '[name=csrfmiddlewaretoken]'
+                ).value
+            },
+            body: JSON.stringify({ name: name })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "No fue posible obtener sugerencias.");
+        }
+
+        document.getElementById("id_category").value = data.category;
+        document.getElementById("id_description").value = data.description;
+
+        message.textContent = "Sugerencias generadas. Revísalas antes de guardar.";
+        message.className = "small mt-2 text-success";
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "small mt-2 text-danger";
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Sugerir con IA";
+    }
+});
+</script>
+{% endif %}
+
+{% endblock %}
